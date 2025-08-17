@@ -1,0 +1,52 @@
+- name: install required packages (dependancies)
+  apt:
+    name: "{{ item }}"
+    state: present
+    update_cache: yes
+  loop:
+    - nginx
+    - nodejs
+    - npm
+
+
+- name: Copy application file
+  copy:
+    src: app.js
+    dest: /var/www/app.js
+
+
+- name: Install pm2 globally
+  npm:
+    name: pm2
+    global: yes
+
+
+- name: Start app with PM2
+  shell: pm2 restart nodeapp || pm2 start /var/www/app.js --name nodeapp
+
+
+- name: Save PM2 process list
+  command: pm2 save
+
+- name: Enable PM2 startup
+  command: pm2 startup systemd -u ubuntu --hp /home/ubuntu
+
+
+- name: Configure nginx
+  template:
+    src: nginx.conf.j2
+    dest: /etc/nginx/sites-available/nodeapp
+  notify: restart nginx
+
+
+- name: Enable nginx site
+  file:
+    src: /etc/nginx/sites-available/nodeapp
+    dest: /etc/nginx/sites-enabled/nodeapp
+    state: link
+
+- name: Remove default nginx site
+  file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+
